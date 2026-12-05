@@ -650,7 +650,7 @@ function closeService() {
             setText(title, content.hero.title);
             if (title) title.style.whiteSpace = "pre-line";
             setText(document.querySelector(".hero-content h2"), content.hero.subtitle);
-            setText(document.querySelector(".hero-content > p"), content.hero.description);
+            setText(document.querySelector(".hero-copy > p"), content.hero.description);
         }
 
         if (Array.isArray(content.services)) {
