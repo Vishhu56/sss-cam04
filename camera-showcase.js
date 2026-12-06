@@ -15,6 +15,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
             antialias: true,
             powerPreference: "high-performance"
         });
+        // Keep the existing render resolution and visual settings unchanged.
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.25));
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -69,9 +70,21 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     const localLights = [];
     const emissiveMaterials = new Map();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Small phones/tablets and devices with limited CPU/RAM stay animated at 30 FPS.
+    // The model resolution, materials, lights, and effects remain unchanged.
+    const lowMemory = typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4;
+    const fewCores = typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
+    const touchDevice = window.matchMedia("(pointer: coarse)").matches;
+    const frameInterval = 1000 / (lowMemory || fewCores || touchDevice ? 30 : 60);
+
     let mixer = null;
     let previousFrame = performance.now();
+    let lastRenderedFrame = 0;
     let elapsed = 0;
+    let heroIsVisible = !("IntersectionObserver" in window);
+    let modelIsReady = false;
+    let animationLoopIsActive = false;
 
     function makeGlowTexture() {
         const glowCanvas = document.createElement("canvas");
@@ -125,29 +138,54 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     resizeRenderer();
 
     function animate(now) {
+        if (!heroIsVisible || document.hidden) return;
+        if (now - lastRenderedFrame < frameInterval) return;
+
         const delta = Math.min((now - previousFrame) / 1000, 0.05);
         previousFrame = now;
+        lastRenderedFrame = now;
+        elapsed += delta;
 
-        if (!document.hidden) {
-            elapsed += delta;
-            if (mixer && !reduceMotion) mixer.update(delta);
+        if (mixer && !reduceMotion) mixer.update(delta);
 
-            const pulse = reduceMotion ? 1 : 0.91 + Math.sin(elapsed * 2.5) * 0.09;
-            warmRim.intensity = 4.8 * pulse;
-            for (const item of glowMaterials) {
-                item.material.opacity = item.opacity * pulse;
-            }
-            for (const item of localLights) {
-                item.light.intensity = item.intensity * pulse;
-            }
-            for (const [material, intensity] of emissiveMaterials) {
-                material.emissiveIntensity = intensity * pulse;
-            }
-            renderer.render(scene, camera);
+        const pulse = reduceMotion ? 1 : 0.91 + Math.sin(elapsed * 2.5) * 0.09;
+        warmRim.intensity = 4.8 * pulse;
+        for (const item of glowMaterials) {
+            item.material.opacity = item.opacity * pulse;
+        }
+        for (const item of localLights) {
+            item.light.intensity = item.intensity * pulse;
+        }
+        for (const [material, intensity] of emissiveMaterials) {
+            material.emissiveIntensity = intensity * pulse;
+        }
+        renderer.render(scene, camera);
+    }
+
+    function syncAnimationLoop() {
+        const shouldRun = modelIsReady && heroIsVisible && !document.hidden;
+        if (shouldRun === animationLoopIsActive) return;
+
+        animationLoopIsActive = shouldRun;
+        if (shouldRun) {
+            // Reset timing after a pause so the animation never jumps forward.
+            previousFrame = performance.now();
+            lastRenderedFrame = 0;
+            renderer.setAnimationLoop(animate);
+        } else {
+            renderer.setAnimationLoop(null);
         }
     }
 
-    renderer.setAnimationLoop(animate);
+    if ("IntersectionObserver" in window) {
+        const visibilityObserver = new IntersectionObserver((entries) => {
+            heroIsVisible = entries.some((entry) => entry.isIntersecting);
+            syncAnimationLoop();
+        }, { threshold: 0.01 });
+        visibilityObserver.observe(frame);
+    }
+
+    document.addEventListener("visibilitychange", syncAnimationLoop);
 
     const loader = new GLTFLoader();
     loader.load(
@@ -197,6 +235,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
             resizeRenderer();
             frame.classList.add("is-ready");
+            modelIsReady = true;
+            syncAnimationLoop();
         },
         undefined,
         (error) => {
