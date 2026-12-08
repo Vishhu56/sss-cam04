@@ -1625,3 +1625,13 @@ body.cinematic-site .service-card > img {
 body.cinematic-site .service-card:hover > img {
     transform: none !important;
 }
+/* Keep the 3D camera and orbit animation moving while avoiding full-hero repaints on phones. */
+@media (max-width: 768px) {
+    body.cinematic-site .hero {
+        animation: none !important;
+    }
+
+    body.cinematic-site .camera-float {
+        filter: none !important;
+    }
+}

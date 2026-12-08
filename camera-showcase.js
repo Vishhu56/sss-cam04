@@ -7,6 +7,16 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     const frame = document.querySelector("#camera-sequence");
     if (!host || !frame) return;
 
+    const isAndroid = /Android/i.test(navigator.userAgent || "");
+    const lowMemory = typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4;
+    const fewCores = typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
+    const lowEndDevice = lowMemory || fewCores;
+    const touchDevice = window.matchMedia("(pointer: coarse)").matches;
+    const maxPixelRatio = isAndroid
+        ? (lowEndDevice ? 1.3 : 1.6)
+        : 2.25;
+    const frameInterval = 1000 / (isAndroid || lowEndDevice || touchDevice ? 30 : 60);
+
     let renderer;
 
     try {
@@ -15,8 +25,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
             antialias: true,
             powerPreference: "high-performance"
         });
-        // Keep the existing render resolution and visual settings unchanged.
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.25));
+        // Android uses a smaller drawing buffer; model geometry and materials stay unchanged.
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
         renderer.setClearColor(0x000000, 0);
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.18;
@@ -70,13 +80,6 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     const localLights = [];
     const emissiveMaterials = new Map();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    // Small phones/tablets and devices with limited CPU/RAM stay animated at 30 FPS.
-    // The model resolution, materials, lights, and effects remain unchanged.
-    const lowMemory = typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4;
-    const fewCores = typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
-    const touchDevice = window.matchMedia("(pointer: coarse)").matches;
-    const frameInterval = 1000 / (lowMemory || fewCores || touchDevice ? 30 : 60);
 
     let mixer = null;
     let previousFrame = performance.now();
