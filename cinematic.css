@@ -1609,3 +1609,19 @@ body.cinematic-site .camera-stage.is-fallback .camera-poster {
         transition: none;
     }
 }
+/* Show the complete service photos instead of cropping their near-square originals. */
+body.cinematic-site .service-card > img {
+    width: auto !important;
+    height: clamp(170px, 15vw, 240px) !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    margin: 0 auto 2px !important;
+    transform: none !important;
+}
+
+/* Keep hover feedback on the card, without enlarging the photo itself. */
+body.cinematic-site .service-card:hover > img {
+    transform: none !important;
+}
